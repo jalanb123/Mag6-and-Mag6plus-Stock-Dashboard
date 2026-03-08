@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Stock Analysis Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0a0e1a; --bg2: #0d1525; --bg3: #0c1220;
+    --border: #1e2d40; --border2: #111827;
+    --text: #e2e8f0; --text2: #94a3b8; --text3: #475569; --text4: #334155;
+    --blue: #38bdf8; --green: #4ade80; --red: #f87171;
+    --yellow: #fbbf24; --purple: #a78bfa;
+    --font-mono: 'DM Mono', 'Courier New', monospace;
+    --font-sans: 'Space Grotesk', sans-serif;
+  }
+  body { font-family: var(--font-mono); background: var(--bg); color: var(--text); min-height: 100vh; }
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* HEADER */
+  .header { background: linear-gradient(180deg,#0d1525 0%,var(--bg) 100%); border-bottom: 1px solid var(--border); padding: 22px 28px; }
+  .header-top { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; }
+  .header h1 { font-family: var(--font-sans); font-size: 26px; font-weight: 700; color: #f0f9ff; letter-spacing: -0.02em; }
+  .header p { font-size: 12px; color: var(--text3); margin-top: 4px; }
+  .status-row { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .status-dot.loading { background: var(--yellow); box-shadow: 0 0 8px var(--yellow); animation: blink 0.8s infinite; }
+  .status-dot.error { background: var(--red); box-shadow: 0 0 8px var(--red); }
+  .status-label { font-size: 10px; letter-spacing: 0.15em; color: var(--text3); text-transform: uppercase; }
+  .avg-change { text-align: right; }
+  .avg-change .label { font-size: 11px; color: var(--text3); margin-bottom: 2px; }
+  .avg-change .value { font-family: var(--font-sans); font-size: 22px; font-weight: 700; }
+  .btn { background: var(--bg2); border: 1px solid #1e3a5f; color: var(--blue); padding: 9px 18px; border-radius: 6px; font-family: var(--font-mono); font-size: 12px; cursor: pointer; letter-spacing: 0.05em; transition: background 0.2s; white-space: nowrap; }
+  .btn:hover { background: #1e3a5f; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .header-right { display: flex; align-items: center; gap: 14px; }
+  .countdown { font-size: 11px; color: var(--text3); white-space: nowrap; }
+
+  /* STATS BAR */
+  .stats-bar { display: flex; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
+  .stat-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 6px; padding: 8px 14px; min-width: 90px; }
+  .stat-card .s-label { font-size: 10px; color: var(--text3); margin-bottom: 2px; }
+  .stat-card .s-val { font-family: var(--font-sans); font-size: 20px; font-weight: 700; }
+
+  /* TABS */
+  .tabs { border-bottom: 1px solid var(--border); padding: 0 28px; display: flex; gap: 0; }
+  .tab { background: none; border: none; cursor: pointer; padding: 13px 18px; font-size: 12px; letter-spacing: 0.06em; text-transform: capitalize; font-family: var(--font-mono); color: var(--text3); border-bottom: 2px solid transparent; transition: all 0.2s; }
+  .tab.active { color: var(--blue); border-bottom-color: var(--blue); }
+  .tab:hover:not(.active) { color: var(--text2); }
+
+  /* TOOLBAR */
+  .toolbar { padding: 18px 28px 12px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .search-input { background: var(--bg2); border: 1px solid var(--border); border-radius: 6px; color: var(--text); padding: 9px 14px; font-size: 12px; font-family: var(--font-mono); width: 260px; transition: border-color 0.2s; }
+  .search-input:focus { outline: none; border-color: var(--blue); }
+  .search-input::placeholder { color: var(--text4); }
+
+  /* TABLE */
+  .table-wrap { padding: 0 28px 28px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; min-width: 700px; }
+  thead tr { background: var(--bg2); border-bottom: 1px solid var(--border); }
+  th { padding: 11px 14px; text-align: left; font-size: 10px; letter-spacing: 0.08em; color: var(--text3); font-weight: 500; text-transform: uppercase; white-space: nowrap; }
+  th.sortable { cursor: pointer; user-select: none; }
+  th.sortable:hover { color: var(--blue); }
+  tbody tr { border-bottom: 1px solid var(--border2); transition: background 0.1s; }
+  tbody tr:nth-child(odd) { background: var(--bg); }
+  tbody tr:nth-child(even) { background: var(--bg3); }
+  tbody tr:hover { background: rgba(56,189,248,0.04); }
+  td { padding: 11px 14px; vertical-align: middle; white-space: nowrap; }
+
+  /* COMPONENTS */
+  .company-cell { display: flex; align-items: center; gap: 10px; }
+  .ticker-badge { width: 32px; height: 32px; background: #0d1f35; border: 1px solid #1e3a5f; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 9px; color: var(--blue); font-weight: 500; letter-spacing: 0.05em; flex-shrink: 0; }
+  .company-name { font-family: var(--font-sans); font-weight: 600; font-size: 13px; color: #f0f9ff; }
+  .ticker-text { font-size: 11px; color: var(--text3); }
+  .live-price { font-family: var(--font-sans); font-weight: 600; font-size: 15px; color: #f0f9ff; }
+  .base-tag { font-size: 9px; color: var(--text3); margin-left: 4px; }
+  .change-pill { font-size: 12px; font-weight: 500; }
+  .up { color: var(--green); }
+  .down { color: var(--red); }
+  .neutral { color: var(--text2); }
+  .rating-tag { display: inline-block; padding: 2px 8px; border-radius: 3px; font-size: 10px; font-weight: 500; letter-spacing: 0.04em; }
+  .pt-val { color: var(--blue); }
+  .pt-val.morgan { color: var(--purple); }
+  .upside { font-family: var(--font-sans); font-weight: 700; }
+
+  /* ERROR */
+  .error-bar { background: #1a0e0e; border: 1px solid #7f1d1d; border-radius: 6px; padding: 11px 16px; margin: 0 28px 16px; color: #fca5a5; font-size: 12px; }
+
+  /* FOOTER */
+  .footer { text-align: center; padding: 16px 28px; font-size: 11px; color: var(--text4); border-top: 1px solid var(--border); }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  @media (max-width: 640px) {
+    .header { padding: 16px; }
+    .table-wrap { padding: 0 12px 20px; }
+    .toolbar { padding: 12px 16px; }
+    .tabs { padding: 0 16px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <!-- Header -->
+  <div class="header">
+    <div class="header-top">
+      <div>
+        <div class="status-row">
+          <div class="status-dot" id="status-dot"></div>
+          <span class="status-label" id="status-label">Initializing...</span>
+        </div>
+        <h1>Stock Analysis Dashboard</h1>
+        <p id="subtitle">28 securities · Baseline: Feb 27, 2026</p>
+      </div>
+      <div class="header-right">
+        <div class="avg-change" id="avg-change-block" style="display:none">
+          <div class="label">Avg Change vs Baseline</div>
+          <div class="value" id="avg-change-val">—</div>
+        </div>
+        <div>
+          <div class="countdown" id="countdown" style="text-align:right;margin-bottom:6px"></div>
+          <button class="btn" id="refresh-btn" onclick="fetchAllPrices()">⟳ Refresh Prices</button>
+        </div>
+      </div>
+    </div>
+    <div class="stats-bar" id="stats-bar" style="display:none">
+      <div class="stat-card"><div class="s-label">Gainers</div><div class="s-val up" id="stat-gainers">—</div></div>
+      <div class="stat-card"><div class="s-label">Losers</div><div class="s-val down" id="stat-losers">—</div></div>
+      <div class="stat-card"><div class="s-label">Unchanged</div><div class="s-val neutral" id="stat-flat">—</div></div>
+      <div class="stat-card"><div class="s-label">Updated</div><div class="s-val" style="color:var(--blue)" id="stat-updated">—</div></div>
+      <div class="stat-card"><div class="s-label">Last Refresh</div><div class="s-val" style="color:var(--text2);font-size:13px" id="stat-time">—</div></div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" onclick="setTab('overview',this)">Overview</button>
+    <button class="tab" onclick="setTab('valuation',this)">Valuation</button>
+    <button class="tab" onclick="setTab('targets',this)">Price Targets</button>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <input class="search-input" id="search" placeholder="Filter by company or ticker..." oninput="renderTable()" />
+  </div>
+
+  <!-- Error -->
+  <div class="error-bar" id="error-bar" style="display:none"></div>
+
+  <!-- Table -->
+  <div class="table-wrap">
+    <table id="main-table">
+      <thead id="thead"></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+  <div class="footer">
+    Live prices via Yahoo Finance · Baseline data: Feb 27, 2026 · Auto-refreshes every 5 minutes · For informational purposes only, not financial advice
+  </div>
+</div>
+
+<script>
+const BASE_DATA = [
+  {Company:"Apple",Ticker:"AAPL",StockPrice:264.18,PastEPS:7.49,FYEnd:"Sep 2025",FwdEPS1:8.50,FYEndDate1:"Sep 2026",FwdPE1:31.08,FwdEPS2:9.31,FYEndDate2:"Sep 2027",FwdPE2:28.38,AvgFwdPE:32.0,vsAvg:-0.0288,ReRatingDir:"Slight De-rating",GoldmanPT:330,MorganPT:315,OtherPT:""},
+  {Company:"Microsoft",Ticker:"MSFT",StockPrice:392.74,PastEPS:13.70,FYEnd:"Jun 2025",FwdEPS1:16.73,FYEndDate1:"Jun 2026",FwdPE1:23.48,FwdEPS2:19.50,FYEndDate2:"Jun 2027",FwdPE2:20.14,AvgFwdPE:33.7,vsAvg:-0.3034,ReRatingDir:"Massive De-rating",GoldmanPT:600,MorganPT:600,OtherPT:""},
+  {Company:"Alphabet",Ticker:"GOOGL",StockPrice:307.38,PastEPS:10.63,FYEnd:"Dec 2025",FwdEPS1:11.47,FYEndDate1:"Dec 2026",FwdPE1:26.80,FwdEPS2:13.20,FYEndDate2:"Dec 2027",FwdPE2:23.29,AvgFwdPE:24.0,vsAvg:0.1166,ReRatingDir:"Slight Re-rating Up",GoldmanPT:288,MorganPT:null,OtherPT:""},
+  {Company:"Amazon",Ticker:"AMZN",StockPrice:210.00,PastEPS:7.29,FYEnd:"Dec 2025",FwdEPS1:8.16,FYEndDate1:"Dec 2026",FwdPE1:25.74,FwdEPS2:9.90,FYEndDate2:"Dec 2027",FwdPE2:21.21,AvgFwdPE:26.5,vsAvg:-0.0289,ReRatingDir:"Stable/Fair Value",GoldmanPT:315,MorganPT:315,OtherPT:""},
+  {Company:"NVIDIA",Ticker:"NVDA",StockPrice:177.19,PastEPS:4.77,FYEnd:"Jan 2026",FwdEPS1:7.87,FYEndDate1:"Jan 2027",FwdPE1:22.51,FwdEPS2:9.65,FYEndDate2:"Jan 2028",FwdPE2:18.36,AvgFwdPE:70.0,vsAvg:-0.6784,ReRatingDir:"Extreme De-rating",GoldmanPT:250,MorganPT:250,OtherPT:""},
+  {Company:"Meta",Ticker:"META",StockPrice:648.18,PastEPS:25.80,FYEnd:"Dec 2025",FwdEPS1:30.26,FYEndDate1:"Dec 2026",FwdPE1:21.42,FwdEPS2:35.50,FYEndDate2:"Dec 2027",FwdPE2:18.26,AvgFwdPE:24.6,vsAvg:-0.1293,ReRatingDir:"De-rating",GoldmanPT:815,MorganPT:870,OtherPT:""},
+  {Company:"Tesla",Ticker:"TSLA",StockPrice:399.69,PastEPS:1.65,FYEnd:"Dec 2025",FwdEPS1:2.25,FYEndDate1:"Dec 2026",FwdPE1:177.64,FwdEPS2:3.20,FYEndDate2:"Dec 2027",FwdPE2:124.90,AvgFwdPE:212.7,vsAvg:-0.1648,ReRatingDir:"De-rating",GoldmanPT:null,MorganPT:425,OtherPT:""},
+  {Company:"Broadcom",Ticker:"AVGO",StockPrice:319.21,PastEPS:7.29,FYEnd:"Oct 2025",FwdEPS1:10.27,FYEndDate1:"Oct 2026",FwdPE1:31.08,FwdEPS2:12.72,FYEndDate2:"Oct 2027",FwdPE2:25.10,AvgFwdPE:74.0,vsAvg:-0.5800,ReRatingDir:"Massive De-rating",GoldmanPT:null,MorganPT:null,OtherPT:"$500 (BofA)"},
+  {Company:"AMD",Ticker:"AMD",StockPrice:199.24,PastEPS:4.17,FYEnd:"Dec 2025",FwdEPS1:6.53,FYEndDate1:"Dec 2026",FwdPE1:30.51,FwdEPS2:10.20,FYEndDate2:"Dec 2027",FwdPE2:19.53,AvgFwdPE:45.0,vsAvg:-0.3220,ReRatingDir:"De-rating",GoldmanPT:null,MorganPT:null,OtherPT:"$152 (Consensus)"},
+  {Company:"ASML",Ticker:"ASML",StockPrice:1450.56,PastEPS:28.19,FYEnd:"Dec 2025",FwdEPS1:27.33,FYEndDate1:"Dec 2026",FwdPE1:53.08,FwdEPS2:34.44,FYEndDate2:"Dec 2027",FwdPE2:42.12,AvgFwdPE:35.0,vsAvg:0.5164,ReRatingDir:"Re-rating Up",GoldmanPT:null,MorganPT:null,OtherPT:"$960 (Consensus)"},
+  {Company:"Micron",Ticker:"MU",StockPrice:428.17,PastEPS:10.63,FYEnd:"Aug 2025",FwdEPS1:34.18,FYEndDate1:"Aug 2026",FwdPE1:12.53,FwdEPS2:45.34,FYEndDate2:"Aug 2027",FwdPE2:9.44,AvgFwdPE:15.0,vsAvg:-0.1649,ReRatingDir:"De-rating",GoldmanPT:null,MorganPT:null,OtherPT:"$105 (Consensus)"},
+  {Company:"Taiwan Semi",Ticker:"TSM",StockPrice:376.23,PastEPS:9.89,FYEnd:"Dec 2025",FwdEPS1:88.07,FYEndDate1:"Dec 2026",FwdPE1:4.27,FwdEPS2:108.50,FYEndDate2:"Dec 2027",FwdPE2:3.47,AvgFwdPE:25.0,vsAvg:-0.8291,ReRatingDir:"Extreme De-rating",GoldmanPT:466,MorganPT:null,OtherPT:""},
+  {Company:"Netflix",Ticker:"NFLX",StockPrice:77.00,PastEPS:2.58,FYEnd:"Dec 2025",FwdEPS1:3.20,FYEndDate1:"Dec 2026",FwdPE1:24.06,FwdEPS2:3.89,FYEndDate2:"Dec 2027",FwdPE2:19.79,AvgFwdPE:43.6,vsAvg:-0.4481,ReRatingDir:"De-rating",GoldmanPT:null,MorganPT:null,OtherPT:"$135 (Consensus)"},
+  {Company:"Alibaba",Ticker:"BABA",StockPrice:154.00,PastEPS:28.00,FYEnd:"Dec 2025",FwdEPS1:32.00,FYEndDate1:"Dec 2026",FwdPE1:16.30,FwdEPS2:36.00,FYEndDate2:"Dec 2027",FwdPE2:14.50,AvgFwdPE:null,vsAvg:null,ReRatingDir:"",GoldmanPT:null,MorganPT:null,OtherPT:"$145 (Consensus)"},
+  {Company:"Visa",Ticker:"V",StockPrice:316.70,PastEPS:10.66,FYEnd:"Sep 2025",FwdEPS1:13.10,FYEndDate1:"Sep 2026",FwdPE1:24.18,FwdEPS2:14.81,FYEndDate2:"Sep 2027",FwdPE2:21.38,AvgFwdPE:32.0,vsAvg:-0.2445,ReRatingDir:"De-rating",GoldmanPT:null,MorganPT:411,OtherPT:""},
+  {Company:"Mastercard",Ticker:"MA",StockPrice:555.37,PastEPS:15.67,FYEnd:"Dec 2025",FwdEPS1:19.73,FYEndDate1:"Dec 2026",FwdPE1:28.15,FwdEPS2:22.96,FYEndDate2:"Dec 2027",FwdPE2:24.19,AvgFwdPE:38.0,vsAvg:-0.2592,ReRatingDir:"De-rating",GoldmanPT:null,MorganPT:null,OtherPT:"$735 (Citi)"},
+  {Company:"JPMorgan",Ticker:"JPM",StockPrice:282.00,PastEPS:19.58,FYEnd:"Dec 2025",FwdEPS1:20.73,FYEndDate1:"Dec 2026",FwdPE1:13.60,FwdEPS2:22.39,FYEndDate2:"Dec 2027",FwdPE2:12.59,AvgFwdPE:11.0,vsAvg:0.2367,ReRatingDir:"Re-rating Up",GoldmanPT:null,MorganPT:null,OtherPT:"$344 (Consensus)"},
+  {Company:"Goldman Sachs",Ticker:"GS",StockPrice:868.00,PastEPS:48.96,FYEnd:"Dec 2025",FwdEPS1:55.15,FYEndDate1:"Dec 2026",FwdPE1:15.74,FwdEPS2:60.50,FYEndDate2:"Dec 2027",FwdPE2:14.35,AvgFwdPE:14.4,vsAvg:0.0930,ReRatingDir:"Slight Re-rating Up",GoldmanPT:null,MorganPT:null,OtherPT:"$900 (Consensus)"},
+  {Company:"Oracle",Ticker:"ORCL",StockPrice:145.40,PastEPS:5.45,FYEnd:"May 2025",FwdEPS1:7.53,FYEndDate1:"May 2026",FwdPE1:19.31,FwdEPS2:8.17,FYEndDate2:"May 2027",FwdPE2:17.80,AvgFwdPE:31.1,vsAvg:-0.3791,ReRatingDir:"Massive De-rating",GoldmanPT:null,MorganPT:null,OtherPT:"$175 (Wedbush)"},
+  {Company:"Palo Alto",Ticker:"PANW",StockPrice:145.40,PastEPS:3.05,FYEnd:"Jul 2025",FwdEPS1:3.67,FYEndDate1:"Jul 2026",FwdPE1:39.62,FwdEPS2:4.40,FYEndDate2:"Jul 2027",FwdPE2:33.05,AvgFwdPE:35.0,vsAvg:0.1320,ReRatingDir:"Massive De-rating",GoldmanPT:null,MorganPT:null,OtherPT:"$225 (Wedbush)"},
+  {Company:"CrowdStrike",Ticker:"CRWD",StockPrice:415.00,PastEPS:2.85,FYEnd:"Jan 2026",FwdEPS1:3.50,FYEndDate1:"Jan 2027",FwdPE1:118.57,FwdEPS2:4.20,FYEndDate2:"Jan 2028",FwdPE2:98.81,AvgFwdPE:80.0,vsAvg:0.4821,ReRatingDir:"Massive De-rating",GoldmanPT:null,MorganPT:null,OtherPT:"$640 (BTIG)"},
+  {Company:"ConocoPhillips",Ticker:"COP",StockPrice:117.00,PastEPS:7.07,FYEnd:"Dec 2025",FwdEPS1:5.44,FYEndDate1:"Dec 2026",FwdPE1:21.51,FwdEPS2:7.14,FYEndDate2:"Dec 2027",FwdPE2:16.39,AvgFwdPE:14.0,vsAvg:0.5362,ReRatingDir:"Massive Re-rating Up",GoldmanPT:125,MorganPT:null,OtherPT:""},
+  {Company:"S&P Global",Ticker:"SPGI",StockPrice:442.00,PastEPS:17.82,FYEnd:"Dec 2025",FwdEPS1:20.32,FYEndDate1:"Dec 2026",FwdPE1:21.75,FwdEPS2:22.72,FYEndDate2:"Dec 2027",FwdPE2:19.45,AvgFwdPE:25.0,vsAvg:-0.1299,ReRatingDir:"De-rating",GoldmanPT:null,MorganPT:null,OtherPT:"$485 (Consensus)"},
+  {Company:"Qualcomm",Ticker:"QCOM",StockPrice:141.00,PastEPS:12.03,FYEnd:"Sep 2025",FwdEPS1:12.14,FYEndDate1:"Sep 2026",FwdPE1:11.61,FwdEPS2:12.65,FYEndDate2:"Sep 2027",FwdPE2:11.15,AvgFwdPE:15.0,vsAvg:-0.2257,ReRatingDir:"De-rating",GoldmanPT:null,MorganPT:null,OtherPT:"$185 (Consensus)"},
+  {Company:"Accenture",Ticker:"ACN",StockPrice:276.00,PastEPS:12.93,FYEnd:"Aug 2025",FwdEPS1:13.96,FYEndDate1:"Aug 2026",FwdPE1:19.77,FwdEPS2:15.02,FYEndDate2:"Aug 2027",FwdPE2:18.38,AvgFwdPE:28.0,vsAvg:-0.2939,ReRatingDir:"Massive De-rating",GoldmanPT:null,MorganPT:null,OtherPT:"$315 (Consensus)"},
+  {Company:"Agnico Eagle",Ticker:"AEM",StockPrice:200.00,PastEPS:8.76,FYEnd:"Dec 2025",FwdEPS1:10.80,FYEndDate1:"Dec 2026",FwdPE1:18.52,FwdEPS2:11.05,FYEndDate2:"Dec 2027",FwdPE2:18.10,AvgFwdPE:22.0,vsAvg:-0.1582,ReRatingDir:"De-rating",GoldmanPT:null,MorganPT:null,OtherPT:"$232 (JPM)"},
+  {Company:"Salesforce",Ticker:"CRM",StockPrice:363.00,PastEPS:11.73,FYEnd:"FY 2025",FwdEPS1:10.24,FYEndDate1:"FY 2026",FwdPE1:35.44,FwdEPS2:11.83,FYEndDate2:"FY 2027",FwdPE2:30.69,AvgFwdPE:143.35,vsAvg:-0.753,ReRatingDir:"Extreme De-rating",GoldmanPT:null,MorganPT:null,OtherPT:"$375 (Wedbush)"},
+];
+
+// ── State ────────────────────────────────────────────────
+let livePrices = {};
+let activeTab = 'overview';
+let sortField = null, sortDir = 'asc';
+let refreshTimer = null, countdownVal = 300;
+
+// ── Helpers ──────────────────────────────────────────────
+const fmt = (n, d=2) => (n != null && n !== '') ? Number(n).toFixed(d) : '—';
+const fmtPct = (n, d=1) => (n != null && n !== '') ? `${(n*100).toFixed(d)}%` : '—';
+const $ = id => document.getElementById(id);
+
+function ratingColor(dir) {
+  if (!dir) return '#6b7280';
+  if (dir.includes('Extreme De')) return '#ef4444';
+  if (dir.includes('Massive De')) return '#f97316';
+  if (dir.includes('De-rating'))  return '#fbbf24';
+  if (dir.includes('Stable'))     return '#94a3b8';
+  if (dir.includes('Massive Re')) return '#22c55e';
+  if (dir.includes('Re-rating') || dir.includes('Slight Re')) return '#4ade80';
+  return '#94a3b8';
+}
+
+function setStatus(state, text) {
+  const dot = $('status-dot');
+  const lbl = $('status-label');
+  dot.className = 'status-dot' + (state === 'loading' ? ' loading' : state === 'error' ? ' error' : '');
+  lbl.textContent = text;
+}
+
+// ── Yahoo Finance via CORS proxy ─────────────────────────
+async function fetchPrice(ticker) {
+  const url = `https://corsproxy.io/?https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&range=1d`;
+  const r = await fetch(url, { headers: { 'Accept': 'application/json' } });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const d = await r.json();
+  const meta = d?.chart?.result?.[0]?.meta;
+  return meta?.regularMarketPrice || meta?.previousClose || null;
+}
+
+async function fetchAllPrices() {
+  const btn = $('refresh-btn');
+  btn.disabled = true;
+  btn.textContent = '⟳ Fetching...';
+  setStatus('loading', 'Fetching live prices from Yahoo Finance...');
+  $('error-bar').style.display = 'none';
+
+  const tickers = BASE_DATA.map(d => d.Ticker);
+  let updated = 0, errors = [];
+
+  // Batch: fetch all in parallel
+  const results = await Promise.allSettled(tickers.map(t => fetchPrice(t)));
+  results.forEach((res, i) => {
+    if (res.status === 'fulfilled' && res.value) {
+      livePrices[tickers[i]] = res.value;
+      updated++;
+    } else {
+      errors.push(tickers[i]);
+    }
+  });
+
+  if (updated === 0) {
+    setStatus('error', 'Could not fetch live prices — showing baseline');
+    $('error-bar').style.display = 'block';
+    $('error-bar').textContent = `⚠ Yahoo Finance fetch failed (${errors.join(', ')}). Possible market closure or CORS issue. Showing Feb 27, 2026 baseline prices.`;
+  } else {
+    setStatus('live', `Live · ${updated}/${tickers.length} prices updated`);
+    if (errors.length > 0) {
+      $('error-bar').style.display = 'block';
+      $('error-bar').textContent = `ℹ ${errors.length} tickers unavailable: ${errors.join(', ')} — showing baseline for those.`;
+    }
+  }
+
+  const now = new Date();
+  $('subtitle').textContent = `28 securities · Baseline: Feb 27, 2026 · Refreshed ${now.toLocaleTimeString()}`;
+  updateStats();
+  renderTable();
+  btn.disabled = false;
+  btn.textContent = '⟳ Refresh Prices';
+
+  // Reset countdown
+  countdownVal = 300;
+  startCountdown();
+}
+
+function updateStats() {
+  const enriched = BASE_DATA.map(d => {
+    const live = livePrices[d.Ticker];
+    const change = live ? (live - d.StockPrice) / d.StockPrice : null;
+    return { ...d, livePrice: live || d.StockPrice, change, hasLive: !!live };
+  });
+  const withLive = enriched.filter(d => d.hasLive);
+  const gainers = withLive.filter(d => d.change > 0.0001).length;
+  const losers  = withLive.filter(d => d.change < -0.0001).length;
+  const flat    = withLive.filter(d => Math.abs(d.change) <= 0.0001).length;
+  const avgChg  = withLive.length ? withLive.reduce((s,d) => s + d.change, 0) / withLive.length : null;
+
+  $('stat-gainers').textContent = gainers;
+  $('stat-losers').textContent  = losers;
+  $('stat-flat').textContent    = flat;
+  $('stat-updated').textContent = withLive.length;
+  $('stat-time').textContent    = new Date().toLocaleTimeString();
+  $('stats-bar').style.display  = 'flex';
+
+  if (avgChg !== null) {
+    $('avg-change-block').style.display = 'block';
+    const el = $('avg-change-val');
+    el.textContent = `${avgChg >= 0 ? '+' : ''}${(avgChg*100).toFixed(2)}%`;
+    el.className = 'value ' + (avgChg >= 0 ? 'up' : 'down');
+  }
+}
+
+// ── Countdown ────────────────────────────────────────────
+function startCountdown() {
+  if (refreshTimer) clearInterval(refreshTimer);
+  refreshTimer = setInterval(() => {
+    countdownVal--;
+    const m = Math.floor(countdownVal / 60), s = countdownVal % 60;
+    $('countdown').textContent = `Auto-refresh in ${m}:${String(s).padStart(2,'0')}`;
+    if (countdownVal <= 0) {
+      clearInterval(refreshTimer);
+      fetchAllPrices();
+    }
+  }, 1000);
+}
+
+// ── Tab & Sort ───────────────────────────────────────────
+function setTab(tab, el) {
+  activeTab = tab;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  sortField = null; sortDir = 'asc';
+  renderTable();
+}
+
+function toggleSort(field) {
+  if (sortField === field) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+  else { sortField = field; sortDir = 'asc'; }
+  renderTable();
+}
+
+// ── Render ───────────────────────────────────────────────
+function renderTable() {
+  const search = $('search').value.toLowerCase();
+  let data = BASE_DATA.map(d => {
+    const live = livePrices[d.Ticker];
+    const change = live ? (live - d.StockPrice) / d.StockPrice : null;
+    return { ...d, livePrice: live || d.StockPrice, change, hasLive: !!live };
+  }).filter(d =>
+    d.Company.toLowerCase().includes(search) || d.Ticker.toLowerCase().includes(search)
+  );
+
+  if (sortField) {
+    data.sort((a,b) => {
+      const av = a[sortField], bv = b[sortField];
+      if (av == null) return 1; if (bv == null) return -1;
+      return sortDir === 'asc' ? av - bv : bv - av;
+    });
+  }
+
+  const thead = $('thead');
+  const tbody = $('tbody');
+  const si = (f) => sortField === f ? (sortDir === 'asc' ? ' ↑' : ' ↓') : ' ⇅';
+
+  // Build headers
+  let ths = '';
+  if (activeTab === 'overview') {
+    ths = `
+      <tr>
+        <th>Company</th>
+        <th class="sortable" onclick="toggleSort('livePrice')">Live Price${si('livePrice')}</th>
+        <th class="sortable" onclick="toggleSort('change')">vs Baseline${si('change')}</th>
+        <th class="sortable" onclick="toggleSort('StockPrice')">Baseline${si('StockPrice')}</th>
+        <th>Re-rating</th>
+        <th class="sortable" onclick="toggleSort('vsAvg')">vs 5yr Avg P/E${si('vsAvg')}</th>
+        <th class="sortable" onclick="toggleSort('AvgFwdPE')">5yr Avg P/E${si('AvgFwdPE')}</th>
+      </tr>`;
+  } else if (activeTab === 'valuation') {
+    ths = `
+      <tr>
+        <th>Company</th>
+        <th>Live Price</th>
+        <th class="sortable" onclick="toggleSort('FwdPE1')">Fwd P/E Y1${si('FwdPE1')}</th>
+        <th>Fwd EPS Y1</th>
+        <th>FY End Y1</th>
+        <th class="sortable" onclick="toggleSort('FwdPE2')">Fwd P/E Y2${si('FwdPE2')}</th>
+        <th>Fwd EPS Y2</th>
+        <th>FY End Y2</th>
+        <th class="sortable" onclick="toggleSort('PastEPS')">Past EPS${si('PastEPS')}</th>
+      </tr>`;
+  } else {
+    ths = `
+      <tr>
+        <th>Company</th>
+        <th>Live Price</th>
+        <th>Goldman PT</th>
+        <th>Morgan Stanley PT</th>
+        <th>Other PT</th>
+        <th>Best Upside</th>
+      </tr>`;
+  }
+  thead.innerHTML = ths;
+
+  // Build rows
+  let rows = '';
+  data.forEach((d, i) => {
+    const changeStr = d.hasLive && d.change !== null
+      ? `<span class="change-pill ${d.change >= 0.0001 ? 'up' : d.change <= -0.0001 ? 'down' : 'neutral'}">${d.change >= 0.0001 ? '▲' : d.change <= -0.0001 ? '▼' : '~'} ${Math.abs(d.change*100).toFixed(2)}%</span>`
+      : '<span class="neutral">—</span>';
+
+    const rc = ratingColor(d.ReRatingDir);
+    const ratingBadge = `<span class="rating-tag" style="background:${rc}20;color:${rc};border:1px solid ${rc}40">${d.ReRatingDir || 'N/A'}</span>`;
+
+    const ptCell = (pt, cls='') => {
+      if (!pt) return '<span style="color:var(--text4)">—</span>';
+      const upsidePct = ((pt - d.livePrice) / d.livePrice * 100).toFixed(1);
+      const ucls = pt > d.livePrice ? 'up' : 'down';
+      return `<span class="pt-val ${cls}">$${pt}</span> <span class="change-pill ${ucls}" style="font-size:11px">${pt > d.livePrice ? '▲' : '▼'}${Math.abs(upsidePct)}%</span>`;
+    };
+
+    const allPTs = [d.GoldmanPT, d.MorganPT].filter(Boolean);
+    const bestPT = allPTs.length ? Math.max(...allPTs) : null;
+    const bestUpside = bestPT ? ((bestPT - d.livePrice) / d.livePrice) : null;
+
+    let cells = '';
+    const companyCell = `<td><div class="company-cell">
+      <div class="ticker-badge">${d.Ticker.slice(0,4)}</div>
+      <div><div class="company-name">${d.Company}</div><div class="ticker-text">${d.Ticker}</div></div>
+    </div></td>`;
+    const priceCell = `<td><span class="live-price">$${fmt(d.livePrice)}</span>${!d.hasLive ? '<span class="base-tag">base</span>' : ''}</td>`;
+
+    if (activeTab === 'overview') {
+      cells = `
+        ${companyCell}
+        ${priceCell}
+        <td>${changeStr}</td>
+        <td style="color:var(--text3)">$${fmt(d.StockPrice)}</td>
+        <td>${ratingBadge}</td>
+        <td class="${d.vsAvg > 0 ? 'up' : d.vsAvg < 0 ? 'down' : 'neutral'}">${d.vsAvg != null ? `${d.vsAvg > 0 ? '+' : ''}${(d.vsAvg*100).toFixed(1)}%` : '—'}</td>
+        <td style="color:var(--text2)">${d.AvgFwdPE ? fmt(d.AvgFwdPE)+'x' : '—'}</td>`;
+    } else if (activeTab === 'valuation') {
+      cells = `
+        ${companyCell}
+        ${priceCell}
+        <td style="color:${d.FwdPE1 > 40 ? 'var(--red)' : d.FwdPE1 < 15 ? 'var(--green)' : 'var(--text)'}">${fmt(d.FwdPE1)}x</td>
+        <td style="color:var(--text2)">$${fmt(d.FwdEPS1)}</td>
+        <td style="color:var(--text3)">${d.FYEndDate1}</td>
+        <td style="color:${d.FwdPE2 > 40 ? 'var(--red)' : d.FwdPE2 < 15 ? 'var(--green)' : 'var(--text)'}">${fmt(d.FwdPE2)}x</td>
+        <td style="color:var(--text2)">$${fmt(d.FwdEPS2)}</td>
+        <td style="color:var(--text3)">${d.FYEndDate2}</td>
+        <td style="color:var(--text3)">$${fmt(d.PastEPS)}</td>`;
+    } else {
+      cells = `
+        ${companyCell}
+        ${priceCell}
+        <td>${ptCell(d.GoldmanPT)}</td>
+        <td>${ptCell(d.MorganPT, 'morgan')}</td>
+        <td style="color:var(--text2);font-size:12px">${d.OtherPT || '<span style="color:var(--text4)">—</span>'}</td>
+        <td><span class="upside ${bestUpside > 0 ? 'up' : bestUpside < 0 ? 'down' : 'neutral'}">${bestUpside != null && isFinite(bestUpside) ? `${bestUpside > 0 ? '+' : ''}${(bestUpside*100).toFixed(1)}%` : '—'}</span></td>`;
+    }
+
+    rows += `<tr>${cells}</tr>`;
+  });
+  tbody.innerHTML = rows;
+}
+
+// ── Init ─────────────────────────────────────────────────
+renderTable();
+fetchAllPrices();
+</script>
+</body>
+</html>
